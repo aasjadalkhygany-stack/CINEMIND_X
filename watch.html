@@ -142,8 +142,8 @@ let id = params.get('id') || params.get('tmdb_id') ||
          params.get('tmdbId') || params.get('movie_id') ||
          params.get('tv_id');
 
-const titleQ = params.get('title') || params.get('name') || '';
-const yearQ = params.get('year') || '';
+const titleQ = params.get('title') || params.get('name') || params.get('q') || '';
+const yearQ = params.get('year') || params.get('y') || '';
 let key = '14169778c1429a0057cc2e019e83b463';
 let lang = 'ar-IQ';
 
@@ -240,16 +240,23 @@ async function start() {
   try {
     let item;
     if (id && /^\d+$/.test(id)) {
-      item = await api(`/${type}/${id}`);
-    } else if (titleQ) {
+      try { item = await api(`/${type}/${id}`); }
+      catch (lookupError) { if (!titleQ) throw lookupError; id = ''; }
+    }
+    if (!item && titleQ) {
       const search = await api(`/search/${type}?query=${encodeURIComponent(titleQ)}`);
-      item = search.results && search.results[0];
+      const results = search.results || [];
+      const wantedYear = String(yearQ || '');
+      const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '');
+      item = results.find(x => normalize(x.title || x.name) === normalize(titleQ) &&
+        (!wantedYear || String((x.release_date || x.first_air_date || '')).slice(0,4) === wantedYear)) ||
+        results.find(x => !wantedYear || String((x.release_date || x.first_air_date || '')).slice(0,4) === wantedYear) ||
+        results[0];
       if (!item) throw new Error('لم أجد هذا العنوان في TMDB.');
       id = String(item.id);
       item = await api(`/${type}/${id}`);
-    } else {
-      throw new Error('رابط المشاهدة لا يحتوي رقم العمل أو اسمه.');
     }
+    if (!item) throw new Error('رابط المشاهدة لا يحتوي رقم العمل أو اسمه.');
 
     const external = await api(`/${type}/${id}/external_ids`);
     const name = item.title || item.name || titleQ || 'عمل سينمائي';
@@ -303,7 +310,7 @@ async function start() {
 
     if (imdb) {
       const section = type === 'tv' ? 'shows' : 'movies';
-      sourceUrl = `https://www.lookmovie2.to/${section}/view/${imdb}-${slug(original)}-${releaseYear || ''}`;
+      sourceUrl = `https://www.lookmovie2.to/${section}/view/${imdb}-${slug(original)}${releaseYear ? '-' + releaseYear : ''}`;
       $('frameLoading').classList.remove('hidden');
       frame.src = sourceUrl;
     } else {
