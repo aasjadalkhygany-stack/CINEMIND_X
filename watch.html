@@ -142,8 +142,9 @@ let id = params.get('id') || params.get('tmdb_id') ||
          params.get('tmdbId') || params.get('movie_id') ||
          params.get('tv_id');
 
-const titleQ = params.get('title') || params.get('name') || '';
-const yearQ = params.get('year') || '';
+const titleQ = params.get('title') || params.get('name') || params.get('q') || '';
+const yearQ = params.get('year') || params.get('y') || '';
+const archiveId = (params.get('archive') || '').replace(/[^a-zA-Z0-9._-]/g, '');
 let key = '14169778c1429a0057cc2e019e83b463';
 let lang = 'ar-IQ';
 
@@ -251,7 +252,7 @@ async function start() {
       throw new Error('رابط المشاهدة لا يحتوي رقم العمل أو اسمه.');
     }
 
-    const external = await api(`/${type}/${id}/external_ids`);
+    const external = archiveId ? {} : await api(`/${type}/${id}/external_ids`);
     const name = item.title || item.name || titleQ || 'عمل سينمائي';
     const original = item.original_title || item.original_name || name;
     const releaseYear = year(item.release_date || item.first_air_date) || yearQ;
@@ -301,7 +302,11 @@ async function start() {
       }
     }
 
-    if (imdb) {
+    if (archiveId) {
+      sourceUrl = `https://archive.org/embed/${archiveId}`;
+      $('frameLoading').classList.remove('hidden');
+      frame.src = sourceUrl;
+    } else if (imdb) {
       const section = type === 'tv' ? 'shows' : 'movies';
       sourceUrl = `https://www.lookmovie2.to/${section}/view/${imdb}-${slug(original)}-${releaseYear || ''}`;
       $('frameLoading').classList.remove('hidden');
